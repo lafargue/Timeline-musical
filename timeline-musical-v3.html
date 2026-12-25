@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Timeline Musical</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0d0d1a;
+      --card-bg: #17172b;
+      --pink: #ff2e93;
+      --cyan: #00f0ff;
+      --amber: #ffb800;
+      --green: #00e676;
+      --red: #ff3d57;
+      --text: #f5f5fa;
+      --muted: #a0a0be;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      background: radial-gradient(circle at top, #1b1b3a 0%, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    h1 {
+      font-size: 2.2rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      background: linear-gradient(90deg, var(--cyan), var(--pink));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+      text-align: center;
+    }
+    .subtitle { color: var(--muted); font-size: 0.95rem; margin-bottom: 24px; text-align: center; }
+    .panel {
+      background: var(--card-bg);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 16px;
+      padding: 24px;
+      width: 100%;
+      max-width: 900px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+    }
+    .setup-grid { display: grid; gap: 16px; }
+    label { font-size: 0.9rem; color: var(--cyan); font-weight: 600; display: block; margin-bottom: 6px; }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.15);
+      background: #0d0d1a;
+      color: var(--text);
+      font-size: 1rem;
+    }
+    .players-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+    .btn {
+      padding: 12px 20px;
+      border: none;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: transform 0.15s, opacity 0.15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: linear-gradient(90deg, var(--pink), #ff6b6b); color: white; width: 100%; }
+    .btn-cyan { background: var(--cyan); color: #050510; }
+    .btn-amber { background: var(--amber); color: #050510; }
+    .btn-ghost { background: rgba(255,255,255,0.08); color: var(--text); border: 1px solid rgba(255,255,255,0.15); }
+    .btn-sm { padding: 8px 12px; font-size: 0.85rem; }
+
+    .hidden { display: none !important; }
+
+    /* Header de partida */
+    .turn-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .scoreboard { display: flex; flex-wrap: wrap; gap: 10px; }
+    .score-pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.06);
+      font-size: 0.88rem;
+      border: 1px solid transparent;
+    }
+    .score-pill.active {
+      border-color: var(--cyan);
+      background: rgba(0,240,255,0.12);
+      box-shadow: 0 0 12px rgba(0,240,255,0.25);
+    }
+
+    /* Carta misteriosa y reproductor */
+    .stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .card-scene { width: 220px; height: 220px; perspective: 900px; }
+    .card-3d {
+      width: 100%; height: 100%; position: relative;
+      transform-style: preserve-3d; transition: transform 0.7s cubic-bezier(.2,.8,.2,1);
+    }
+    .card-3d.flipped { transform: rotateY(180deg); }
+    .card-face {
+      position: absolute; inset: 0; border-radius: 16px;
+      backface-visibility: hidden; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 16px; text-align: center;
+      border: 2px solid var(--pink); box-shadow: 0 0 24px rgba(255,46,147,0.3);
+      background: #121226;
+    }
+    .card-back { transform: rotateY(180deg); border-color: var(--cyan); box-shadow: 0 0 24px rgba(0,240,255,0.3); }
+    .vinyl {
+      width: 110px; height: 110px; border-radius: 50%;
+      background: repeating-radial-gradient(#111 0 4px, #222 4px 6px);
+      border: 3px solid #333; display: flex; align-items: center; justify-content: center;
+    }
+    .vinyl::after {
+      content: ""; width: 32px; height: 32px; border-radius: 50%;
+      background: var(--pink); border: 4px solid #fff;
+    }
+    .vinyl.spinning { animation: spin 2s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .album-art { width: 78px; height: 78px; border-radius: 8px; object-fit: cover; margin-bottom: 8px; }
+    .card-year { font-size: 2rem; font-weight: 900; color: var(--amber); line-height: 1; }
+    .card-title { font-size: 1rem; font-weight: 700; margin-top: 6px; }
+    .card-artist { font-size: 0.85rem; color: var(--muted); }
+
+    .audio-controls { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; }
+    .progress-wrap { width: 100%; max-width: 380px; height: 8px; background: rgba(255,255,255,0.1); border-radius: 99px; overflow: hidden; }
+    .progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--cyan), var(--pink)); transition: width 0.1s linear; }
+    .status-msg { font-size: 0.88rem; color: var(--muted); min-height: 20px; text-align: center; }
+
+    /* Línea de tiempo */
+    .timeline-section h3 { font-size: 0.95rem; color: var(--cyan); margin-bottom: 10px; text-align: center; }
+    .timeline-row {
+      display: flex; align-items: stretch; gap: 8px; overflow-x: auto;
+      padding: 12px 4px; justify-content: flex-start;
+    }
+    .slot-btn {
+      min-width: 44px; border-radius: 10px; border: 2px dashed rgba(0,240,255,0.5);
+      background: rgba(0,240,255,0.06); color: var(--cyan); font-size: 1.4rem;
+      font-weight: 700; cursor: pointer; flex-shrink: 0; transition: background 0.15s;
+    }
+    .slot-btn:hover:not(:disabled) { background: rgba(0,240,255,0.2); }
+    .slot-btn:disabled { opacity: 0.25; cursor: default; }
+    .tl-card {
+      min-width: 120px; max-width: 135px; background: #1e1e38;
+      border: 1px solid rgba(255,255,255,0.15); border-radius: 10px;
+      padding: 10px; text-align: center; flex-shrink: 0;
+    }
+    .tl-card .yr { font-size: 1.35rem; font-weight: 900; color: var(--amber); }
+    .tl-card .tt { font-size: 0.78rem; font-weight: 600; margin-top: 4px; }
+    .tl-card .ar { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+
+    .bonus-bar {
+      display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;
+      margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.08);
+    }
+    .result-banner {
+      padding: 12px 16px; border-radius: 10px; text-align: center; font-weight: 700;
+      width: 100%; max-width: 460px;
+    }
+    .result-ok { background: rgba(0,230,118,0.15); border: 1px solid var(--green); color: var(--green); }
+    .result-ko { background: rgba(255,61,87,0.15); border: 1px solid var(--red); color: var(--red); }
+
+    .fallback-links { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
+    a.link-btn { text-decoration: none; font-size: 0.8rem; padding: 6px 10px; border-radius: 6px; background: rgba(255,255,255,0.1); color: var(--text); }
+    a.link-btn:hover { background: rgba(255,255,255,0.2); }
+  </style>
+</head>
+<body>
+  <h1>Timeline Musical</h1>
+  <p class="subtitle">Escucha el fragmento real y coloca la canción en su año exacto</p>
+
+  <!-- SETUP -->
+  <div id="setupScreen" class="panel">
+    <div class="setup-grid">
+      <div>
+        <label for="playerCount">Número de jugadores</label>
+        <select id="playerCount">
+          <option value="1">1 jugador (Solitario)</option>
+          <option value="2" selected>2 jugadores</option>
+          <option value="3">3 jugadores</option>
+          <option value="4">4 jugadores</option>
+        </select>
+      </div>
+      <div id="playerNamesBox" class="players-inputs"></div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+        <div>
+          <label for="targetCards">Cartas para ganar</label>
+          <select id="targetCards">
+            <option value="5">5 cartas (Rápida)</option>
+            <option value="7" selected>7 cartas (Estándar)</option>
+            <option value="10">10 cartas (Clásica)</option>
+          </select>
+        </div>
+        <div>
+          <label for="clipDuration">Duración del fragmento</label>
+          <select id="clipDuration">
+            <option value="15" selected>15 segundos</option>
+            <option value="30">30 segundos</option>
+          </select>
+        </div>
+      </div>
+      <button id="startBtn" class="btn btn-primary">Empezar partida</button>
+    </div>
+  </div>
+
+  <!-- GAME -->
+  <div id="gameScreen" class="panel hidden">
+    <div class="turn-bar">
+      <div>
+        <span style="color:var(--muted); font-size:0.85rem;">Turno de</span>
+        <div id="currentPlayerName" style="font-size:1.3rem; font-weight:800; color:var(--pink);"></div>
+      </div>
+      <div id="scoreboard" class="scoreboard"></div>
+    </div>
+
+    <div class="stage">
+      <div class="card-scene">
+        <div id="mysteryCard" class="card-3d">
+          <div class="card-face">
+            <div id="vinylDisc" class="vinyl"></div>
+            <div style="margin-top:12px; font-weight:700; color:var(--pink);">CARTA MISTERIOSA</div>
+          </div>
+          <div class="card-face card-back">
+            <img id="revealArt" class="album-art hidden" alt="Portada">
+            <div id="revealYear" class="card-year">----</div>
+            <div id="revealTitle" class="card-title"></div>
+            <div id="revealArtist" class="card-artist"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="audio-controls">
+        <button id="playBtn" class="btn btn-cyan">Reproducir canción</button>
+        <button id="stopBtn" class="btn btn-ghost btn-sm hidden">Pausar</button>
+        <button id="skipBtn" class="btn btn-amber btn-sm">Cambiar canción (-1 ficha)</button>
+      </div>
+      <div class="progress-wrap"><div id="progressBar" class="progress-bar"></div></div>
+      <div id="audioStatus" class="status-msg"></div>
+      <div id="fallbackLinks" class="fallback-links hidden"></div>
+
+      <div id="resultBanner" class="result-banner hidden"></div>
+      <div id="afterTurnControls" class="hidden" style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center;">
+        <label style="display:flex; align-items:center; gap:6px; color:var(--text); cursor:pointer; margin:0;">
+          <input type="checkbox" id="bonusGuessChk" style="width:auto;">
+          Acerté título y artista (+1 ficha bonus)
+        </label>
+        <button id="nextTurnBtn" class="btn btn-primary" style="width:auto;">Siguiente turno</button>
+      </div>
+    </div>
+
+    <div class="timeline-section">
+      <h3>Pulsa un botón <strong>+</strong> para colocar la canción en tu línea de tiempo</h3>
+      <div id="timelineRow" class="timeline-row"></div>
+    </div>
+
+    <div class="bonus-bar">
+      <span id="tokensInfo" style="color:var(--amber); font-weight:600; font-size:0.9rem;"></span>
+    </div>
+  </div>
+
+  <!-- VICTORY -->
+  <div id="victoryScreen" class="panel hidden" style="text-align:center;">
+    <h2 style="font-size:2rem; color:var(--amber); margin-bottom:10px;">¡Tenemos ganador/a!</h2>
+    <p id="winnerText" style="font-size:1.3rem; margin-bottom:20px;"></p>
+    <button id="restartBtn" class="btn btn-primary" style="max-width:260px;">Jugar otra vez</button>
+  </div>
+
+  <audio id="audioPlayer" preload="none"></audio>
+
+  <script>
+    const SONGS = [
+      { title: "Hey Jude", artist: "The Beatles", year: 1968, q: "Hey Jude The Beatles" },
+      { title: "Suspicious Minds", artist: "Elvis Presley", year: 1969, q: "Suspicious Minds Elvis Presley" },
+      { title: "Imagine", artist: "John Lennon", year: 1971, q: "Imagine John Lennon" },
+      { title: "Bohemian Rhapsody", artist: "Queen", year: 1975, q: "Bohemian Rhapsody Queen" },
+      { title: "Dancing Queen", artist: "ABBA", year: 1976, q: "Dancing Queen ABBA" },
+      { title: "Hotel California", artist: "Eagles", year: 1976, q: "Hotel California Eagles" },
+      { title: "Stayin' Alive", artist: "Bee Gees", year: 1977, q: "Stayin Alive Bee Gees" },
+      { title: "I Will Survive", artist: "Gloria Gaynor", year: 1978, q: "I Will Survive Gloria Gaynor" },
+      { title: "Highway to Hell", artist: "AC/DC", year: 1979, q: "Highway to Hell AC DC" },
+      { title: "Chiquitita", artist: "ABBA", year: 1979, q: "Chiquitita ABBA" },
+      { title: "Billie Jean", artist: "Michael Jackson", year: 1982, q: "Billie Jean Michael Jackson" },
+      { title: "Thriller", artist: "Michael Jackson", year: 1982, q: "Thriller Michael Jackson" },
+      { title: "Sweet Dreams", artist: "Eurythmics", year: 1983, q: "Sweet Dreams Eurythmics" },
+      { title: "Like a Virgin", artist: "Madonna", year: 1984, q: "Like a Virgin Madonna" },
+      { title: "Take on Me", artist: "a-ha", year: 1985, q: "Take on Me a-ha" },
+      { title: "Livin' on a Prayer", artist: "Bon Jovi", year: 1986, q: "Livin on a Prayer Bon Jovi" },
+      { title: "Devuélveme a mi chica", artist: "Hombres G", year: 1985, q: "Devuelveme a mi chica Hombres G" },
+      { title: "La puerta de Alcalá", artist: "Ana Belén y Víctor Manuel", year: 1986, q: "La puerta de Alcala Ana Belen" },
+      { title: "Sweet Child o' Mine", artist: "Guns N' Roses", year: 1987, q: "Sweet Child o Mine Guns N Roses" },
+      { title: "Hijo de la Luna", artist: "Mecano", year: 1986, q: "Hijo de la Luna Mecano" },
+      { title: "Cruz de navajas", artist: "Mecano", year: 1986, q: "Cruz de navajas Mecano" },
+      { title: "Entre dos tierras", artist: "Héroes del Silencio", year: 1990, q: "Entre dos tierras Heroes del Silencio" },
+      { title: "Smells Like Teen Spirit", artist: "Nirvana", year: 1991, q: "Smells Like Teen Spirit Nirvana" },
+      { title: "Losing My Religion", artist: "R.E.M.", year: 1991, q: "Losing My Religion REM" },
+      { title: "I Will Always Love You", artist: "Whitney Houston", year: 1992, q: "I Will Always Love You Whitney Houston" },
+      { title: "Creep", artist: "Radiohead", year: 1992, q: "Creep Radiohead" },
+      { title: "Wonderwall", artist: "Oasis", year: 1995, q: "Wonderwall Oasis" },
+      { title: "Macarena", artist: "Los del Río", year: 1993, q: "Macarena Los del Rio" },
+      { title: "Wannabe", artist: "Spice Girls", year: 1996, q: "Wannabe Spice Girls" },
+      { title: "Corazón partío", artist: "Alejandro Sanz", year: 1997, q: "Corazon partio Alejandro Sanz" },
+      { title: "Baby One More Time", artist: "Britney Spears", year: 1998, q: "Baby One More Time Britney Spears" },
+      { title: "La flaca", artist: "Jarabe de Palo", year: 1996, q: "La flaca Jarabe de Palo" },
+      { title: "La raja de tu falda", artist: "Estopa", year: 1999, q: "La raja de tu falda Estopa" },
+      { title: "Bulería", artist: "David Bisbal", year: 2004, q: "Buleria David Bisbal" },
+      { title: "Rosas", artist: "La Oreja de Van Gogh", year: 2003, q: "Rosas La Oreja de Van Gogh" },
+      { title: "Zapatillas", artist: "El Canto del Loco", year: 2005, q: "Zapatillas El Canto del Loco" },
+      { title: "Hey Ya!", artist: "Outkast", year: 2003, q: "Hey Ya Outkast" },
+      { title: "Crazy in Love", artist: "Beyoncé", year: 2003, q: "Crazy in Love Beyonce" },
+      { title: "Seven Nation Army", artist: "The White Stripes", year: 2003, q: "Seven Nation Army The White Stripes" },
+      { title: "Hips Don't Lie", artist: "Shakira", year: 2006, q: "Hips Dont Lie Shakira" },
+      { title: "Umbrella", artist: "Rihanna", year: 2007, q: "Umbrella Rihanna" },
+      { title: "Viva la Vida", artist: "Coldplay", year: 2008, q: "Viva la Vida Coldplay" },
+      { title: "Poker Face", artist: "Lady Gaga", year: 2008, q: "Poker Face Lady Gaga" },
+      { title: "Colgando en tus manos", artist: "Carlos Baute", year: 2008, q: "Colgando en tus manos Carlos Baute" },
+      { title: "Waka Waka", artist: "Shakira", year: 2010, q: "Waka Waka Shakira" },
+      { title: "Rolling in the Deep", artist: "Adele", year: 2010, q: "Rolling in the Deep Adele" },
+      { title: "Somebody That I Used to Know", artist: "Gotye", year: 2011, q: "Somebody That I Used to Know Gotye" },
+      { title: "Get Lucky", artist: "Daft Punk", year: 2013, q: "Get Lucky Daft Punk" },
+      { title: "Uptown Funk", artist: "Mark Ronson ft. Bruno Mars", year: 2014, q: "Uptown Funk Bruno Mars" },
+      { title: "El perdón", artist: "Nicky Jam y Enrique Iglesias", year: 2015, q: "El perdon Nicky Jam Enrique Iglesias" },
+      { title: "Shape of You", artist: "Ed Sheeran", year: 2017, q: "Shape of You Ed Sheeran" },
+      { title: "Despacito", artist: "Luis Fonsi", year: 2017, q: "Despacito Luis Fonsi" },
+      { title: "Malamente", artist: "Rosalía", year: 2018, q: "Malamente Rosalia" },
+      { title: "Blinding Lights", artist: "The Weeknd", year: 2019, q: "Blinding Lights The Weeknd" },
+      { title: "Don't Start Now", artist: "Dua Lipa", year: 2019, q: "Dont Start Now Dua Lipa" },
+      { title: "Tusa", artist: "KAROL G", year: 2019, q: "Tusa Karol G" },
+      { title: "Todo de ti", artist: "Rauw Alejandro", year: 2021, q: "Todo de ti Rauw Alejandro" },
+      { title: "As It Was", artist: "Harry Styles", year: 2022, q: "As It Was Harry Styles" },
+      { title: "Bzrp Music Sessions, Vol. 52", artist: "Quevedo", year: 2022, q: "Quevedo Bzrp Music Sessions 52" },
+      { title: "Flowers", artist: "Miley Cyrus", year: 2023, q: "Flowers Miley Cyrus" },
+      { title: "Nochentera", artist: "Vicco", year: 2022, q: "Nochentera Vicco" },
+      { title: "La perla", artist: "Rosalía", year: 2025, q: "La perla Rosalia" },
+      { title: "Espresso", artist: "Sabrina Carpenter", year: 2024, q: "Espresso Sabrina Carpenter" },
+      { title: "APT.", artist: "ROSÉ & Bruno Mars", year: 2024, q: "APT Rose Bruno Mars" }
+    ];
+
+    let state = {
+      players: [],
+      currentPlayerIdx: 0,
+      deck: [],
+      currentSong: null,
+      targetCards: 7,
+      clipDuration: 15,
+      roundResolved: false,
+      currentPreviewUrl: null,
+      currentArtwork: null,
+      timerId: null
+    };
+
+    const audio = document.getElementById("audioPlayer");
+    const setupScreen = document.getElementById("setupScreen");
+    const gameScreen = document.getElementById("gameScreen");
+    const victoryScreen = document.getElementById("victoryScreen");
+    const playerCountEl = document.getElementById("playerCount");
+    const playerNamesBox = document.getElementById("playerNamesBox");
+
+    function renderNameInputs() {
+      const n = Number(playerCountEl.value);
+      playerNamesBox.innerHTML = "";
+      for (let i = 0; i < n; i++) {
+        const inp = document.createElement("input");
+        inp.type = "text";
+        inp.placeholder = `Jugador ${i + 1}`;
+        inp.value = `Jugador ${i + 1}`;
+        inp.dataset.idx = i;
+        playerNamesBox.appendChild(inp);
+      }
+    }
+    playerCountEl.addEventListener("change", renderNameInputs);
+    renderNameInputs();
+
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    document.getElementById("startBtn").addEventListener("click", () => {
+      const nameInputs = [...playerNamesBox.querySelectorAll("input")];
+      state.targetCards = Number(document.getElementById("targetCards").value);
+      state.clipDuration = Number(document.getElementById("clipDuration").value);
+      state.deck = shuffle(SONGS);
+      state.players = nameInputs.map((inp, i) => ({
+        name: inp.value.trim() || `Jugador ${i + 1}`,
+        tokens: 2,
+        timeline: [state.deck.pop()]
+      }));
+      state.currentPlayerIdx = 0;
+      setupScreen.classList.add("hidden");
+      victoryScreen.classList.add("hidden");
+      gameScreen.classList.remove("hidden");
+      startTurn();
+    });
+
+    function stopAudio() {
+      audio.pause();
+      audio.currentTime = 0;
+      clearInterval(state.timerId);
+      document.getElementById("vinylDisc").classList.remove("spinning");
+      document.getElementById("progressBar").style.width = "0%";
+      document.getElementById("stopBtn").classList.add("hidden");
+      document.getElementById("playBtn").classList.remove("hidden");
+    }
+
+    // JSONP: carga la respuesta de iTunes como <script> y evita los bloqueos CORS de fetch
+    let jsonpId = 0;
+    function jsonp(url) {
+      return new Promise((resolve, reject) => {
+        const name = "itunesCb" + (++jsonpId);
+        const tag = document.createElement("script");
+        const done = () => { clearTimeout(timer); delete window[name]; tag.remove(); };
+        const fail = () => { done(); reject(new Error("no responde")); };
+        const timer = setTimeout(fail, 8000);
+        window[name] = data => { done(); resolve(data); };
+        tag.onerror = fail;
+        tag.src = `${url}&country=ES&callback=${name}`;
+        document.head.appendChild(tag);
+      });
+    }
+
+    // Prueba iTunes y, si falla, Deezer
+    async function findPreview(song) {
+      const term = encodeURIComponent(song.q);
+      const errors = [];
+      try {
+        const d = await jsonp(`https://itunes.apple.com/search?term=${term}&media=music&entity=song&limit=1`);
+        const r = d.results && d.results[0];
+        if (r && r.previewUrl) return { preview: r.previewUrl, art: r.artworkUrl100 || null, source: "iTunes" };
+        errors.push("iTunes: sin resultado");
+      } catch (e) { errors.push("iTunes: " + e.message); }
+      try {
+        const d = await jsonp(`https://api.deezer.com/search?q=${term}&limit=1&output=jsonp`);
+        const r = d.data && d.data[0];
+        if (r && r.preview) return { preview: r.preview, art: (r.album && r.album.cover_medium) || null, source: "Deezer" };
+        errors.push("Deezer: sin resultado");
+      } catch (e) { errors.push("Deezer: " + e.message); }
+      throw new Error(errors.join(" · "));
+    }
+
+    async function fetchPreview(song) {
+      const status = document.getElementById("audioStatus");
+      const fallback = document.getElementById("fallbackLinks");
+      fallback.classList.add("hidden");
+      status.textContent = "Buscando audio...";
+      document.getElementById("playBtn").classList.remove("hidden");
+      state.currentPreviewUrl = null;
+      state.currentArtwork = null;
+
+      try {
+        const found = await findPreview(song);
+        if (song !== state.currentSong) return;
+        state.currentPreviewUrl = found.preview;
+        state.currentArtwork = found.art;
+        status.textContent = `Listo: fragmento real de ${state.clipDuration} s (${found.source})`;
+      } catch (e) {
+        if (song !== state.currentSong) return;
+        document.getElementById("playBtn").classList.add("hidden");
+        status.textContent = "Aquí no se puede reproducir el audio. Que otra persona abra un enlace sin enseñar la pantalla. [v3 · " + e.message + "]";
+        const qEnc = encodeURIComponent(`${song.title} ${song.artist}`);
+        fallback.innerHTML = `
+          <a class="link-btn" target="_blank" href="https://open.spotify.com/search/${qEnc}">Poner en Spotify</a>
+          <a class="link-btn" target="_blank" href="https://www.youtube.com/results?search_query=${qEnc}">Poner en YouTube</a>
+        `;
+        fallback.classList.remove("hidden");
+      }
+    }
+
+    function playCurrentSong() {
+      if (!state.currentPreviewUrl) {
+        fetchPreview(state.currentSong).then(() => {
+          if (state.currentPreviewUrl) playCurrentSong();
+        });
+        return;
+      }
+      audio.src = state.currentPreviewUrl;
+      audio.play().then(() => {
+        document.getElementById("vinylDisc").classList.add("spinning");
+        document.getElementById("playBtn").classList.add("hidden");
+        document.getElementById("stopBtn").classList.remove("hidden");
+        const start = Date.now();
+        clearInterval(state.timerId);
+        state.timerId = setInterval(() => {
+          const elapsed = (Date.now() - start) / 1000;
+          const pct = Math.min((elapsed / state.clipDuration) * 100, 100);
+          document.getElementById("progressBar").style.width = `${pct}%`;
+          if (elapsed >= state.clipDuration) stopAudio();
+        }, 100);
+      }).catch(() => {
+        document.getElementById("audioStatus").textContent = "Pulsa de nuevo para permitir audio en el navegador.";
+      });
+    }
+
+    document.getElementById("playBtn").addEventListener("click", playCurrentSong);
+    document.getElementById("stopBtn").addEventListener("click", stopAudio);
+    audio.addEventListener("ended", stopAudio);
+
+    document.getElementById("skipBtn").addEventListener("click", () => {
+      const p = state.players[state.currentPlayerIdx];
+      if (state.roundResolved || p.tokens <= 0 || state.deck.length === 0) return;
+      p.tokens -= 1;
+      stopAudio();
+      state.currentSong = state.deck.pop();
+      renderHeader();
+      fetchPreview(state.currentSong);
+    });
+
+    function renderHeader() {
+      const p = state.players[state.currentPlayerIdx];
+      document.getElementById("currentPlayerName").textContent = p.name;
+      document.getElementById("tokensInfo").textContent = `Fichas de bonus de ${p.name}: ${p.tokens}`;
+      document.getElementById("skipBtn").disabled = p.tokens <= 0 || state.roundResolved;
+      const sb = document.getElementById("scoreboard");
+      sb.innerHTML = state.players.map((pl, i) => `
+        <div class="score-pill ${i === state.currentPlayerIdx ? "active" : ""}">
+          ${pl.name.replace(/&/g,"&amp;").replace(/</g,"&lt;")}: <strong>${pl.timeline.length}/${state.targetCards}</strong> · ★${pl.tokens}
+        </div>
+      `).join("");
+    }
+
+    function renderTimeline() {
+      const p = state.players[state.currentPlayerIdx];
+      const row = document.getElementById("timelineRow");
+      row.innerHTML = "";
+      for (let i = 0; i <= p.timeline.length; i++) {
+        const slot = document.createElement("button");
+        slot.className = "slot-btn";
+        slot.textContent = "+";
+        slot.disabled = state.roundResolved;
+        slot.title = "Colocar aquí";
+        slot.addEventListener("click", () => placeSong(i));
+        row.appendChild(slot);
+
+        if (i < p.timeline.length) {
+          const c = p.timeline[i];
+          const el = document.createElement("div");
+          el.className = "tl-card";
+          el.innerHTML = `<div class="yr">${c.year}</div><div class="tt">${c.title}</div><div class="ar">${c.artist}</div>`;
+          row.appendChild(el);
+        }
+      }
+    }
+
+    function startTurn() {
+      stopAudio();
+      if (state.deck.length === 0) state.deck = shuffle(SONGS);
+      state.currentSong = state.deck.pop();
+      state.roundResolved = false;
+
+      document.getElementById("mysteryCard").classList.remove("flipped");
+      document.getElementById("resultBanner").classList.add("hidden");
+      document.getElementById("afterTurnControls").classList.add("hidden");
+      document.getElementById("bonusGuessChk").checked = false;
+      document.getElementById("revealArt").classList.add("hidden");
+
+      renderHeader();
+      renderTimeline();
+      fetchPreview(state.currentSong);
+    }
+
+    function placeSong(slotIndex) {
+      if (state.roundResolved) return;
+      stopAudio();
+      state.roundResolved = true;
+
+      const p = state.players[state.currentPlayerIdx];
+      const yr = state.currentSong.year;
+      const prevYear = slotIndex > 0 ? p.timeline[slotIndex - 1].year : -Infinity;
+      const nextYear = slotIndex < p.timeline.length ? p.timeline[slotIndex].year : Infinity;
+      const isCorrect = yr >= prevYear && yr <= nextYear;
+
+      document.getElementById("revealYear").textContent = yr;
+      document.getElementById("revealTitle").textContent = state.currentSong.title;
+      document.getElementById("revealArtist").textContent = state.currentSong.artist;
+      if (state.currentArtwork) {
+        const img = document.getElementById("revealArt");
+        img.src = state.currentArtwork;
+        img.classList.remove("hidden");
+      }
+      document.getElementById("mysteryCard").classList.add("flipped");
+
+      const banner = document.getElementById("resultBanner");
+      banner.classList.remove("hidden", "result-ok", "result-ko");
+      if (isCorrect) {
+        p.timeline.splice(slotIndex, 0, state.currentSong);
+        banner.classList.add("result-ok");
+        banner.textContent = `¡Correcto! ${state.currentSong.title} es de ${yr}.`;
+      } else {
+        banner.classList.add("result-ko");
+        banner.textContent = `¡Fallaste! Era de ${yr}. La carta se descarta.`;
+      }
+
+      document.getElementById("afterTurnControls").classList.remove("hidden");
+      renderHeader();
+      renderTimeline();
+    }
+
+    document.getElementById("nextTurnBtn").addEventListener("click", () => {
+      const p = state.players[state.currentPlayerIdx];
+      if (document.getElementById("bonusGuessChk").checked) p.tokens += 1;
+
+      if (p.timeline.length >= state.targetCards) {
+        gameScreen.classList.add("hidden");
+        victoryScreen.classList.remove("hidden");
+        document.getElementById("winnerText").textContent = `${p.name} ha completado ${p.timeline.length} cartas en su línea de tiempo.`;
+        return;
+      }
+      state.currentPlayerIdx = (state.currentPlayerIdx + 1) % state.players.length;
+      startTurn();
+    });
+
+    document.getElementById("restartBtn").addEventListener("click", () => {
+      victoryScreen.classList.add("hidden");
+      setupScreen.classList.remove("hidden");
+    });
+  </script>
+</body>
+</html>
